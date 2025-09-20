@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistema de Monitoreo Climático - Alto Magdalena</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+    <!-- Barra de navegación -->
+    <nav class="navbar navbar-expand-lg navbar-dark bg-primary">
+        <div class="container">
+            <a class="navbar-brand" href="{{ url_for('index') }}">
+                <i class="fas fa-cloud-sun"></i> Monitoreo Climático Alto Magdalena
+            </a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarNav">
+                <ul class="navbar-nav ms-auto">
+                    <li class="nav-item">
+                        <a class="nav-link" href="{{ url_for('index') }}">
+                            <i class="fas fa-home"></i> Inicio
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="{{ url_for('mapa') }}">
+                            <i class="fas fa-map-marked-alt"></i> Mapa Interactivo
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="{{ url_for('datos_climaticos') }}">
+                            <i class="fas fa-chart-line"></i> Datos Climáticos
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="{{ url_for('reportes') }}">
+                            <i class="fas fa-file-pdf"></i> Reportes
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="{{ url_for('alertas') }}">
+                            <i class="fas fa-exclamation-triangle"></i> Alertas
+                        </a>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Contenido principal -->
+    <main class="container-fluid mt-4">
+        <!-- Hero Section -->
+        <div class="row mb-4">
+            <div class="col-12">
+                <div class="jumbotron bg-light p-5 rounded">
+                    <div class="container text-center">
+                        <h1 class="display-4">
+                            <i class="fas fa-globe-americas text-success"></i>
+                            Sistema de Monitoreo Climático
+                        </h1>
+                        <p class="lead">Región del Alto Magdalena - Análisis de Cambio Climático 2019-2024</p>
+                        <p class="text-muted">
+                            Monitoreo en tiempo real de las condiciones climáticas en los municipios de 
+                            Girardot, Flandes, Ricaurte, Agua de Dios, Nilo y Nariño
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Dashboard de información rápida -->
+        <div class="row mb-4">
+            <div class="col-md-3">
+                <div class="card bg-primary text-white">
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between">
+                            <div>
+                                <h5 class="card-title">Municipios</h5>
+                                <h2 id="total-municipios">6</h2>
+                            </div>
+                            <div>
+                                <i class="fas fa-city fa-3x opacity-75"></i>
+                            </div>
+                        </div>
+                        <small>Monitoreados activamente</small>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card bg-success text-white">
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between">
+                            <div>
+                                <h5 class="card-title">Temperatura</h5>
+                                <h2 id="temp-promedio">--°C</h2>
+                            </div>
+                            <div>
+                                <i class="fas fa-thermometer-half fa-3x opacity-75"></i>
+                            </div>
+                        </div>
+                        <small>Promedio regional actual</small>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card bg-info text-white">
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between">
+                            <div>
+                                <h5 class="card-title">Precipitación</h5>
+                                <h2 id="precipitacion-total">-- mm</h2>
+                            </div>
+                            <div>
+                                <i class="fas fa-cloud-rain fa-3x opacity-75"></i>
+                            </div>
+                        </div>
+                        <small>Acumulada hoy</small>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card bg-warning text-white">
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between">
+                            <div>
+                                <h5 class="card-title">Alertas</h5>
+                                <h2 id="alertas-activas">--</h2>
+                            </div>
+                            <div>
+                                <i class="fas fa-exclamation-circle fa-3x opacity-75"></i>
+                            </div>
+                        </div>
+                        <small>Activas actualmente</small>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Sección de acciones rápidas -->
+        <div class="row mb-4">
+            <div class="col-12">
+                <h3><i class="fas fa-bolt"></i> Acciones Rápidas</h3>
+            </div>
+            <div class="col-md-4 mb-3">
+                <div class="card h-100">
+                    <div class="card-body text-center">
+                        <i class="fas fa-map-marked-alt fa-3x text-primary mb-3"></i>
+                        <h5 class="card-title">Mapa Interactivo</h5>
+                        <p class="card-text">Visualiza datos climáticos en tiempo real sobre el mapa de la región</p>
+                        <a href="{{ url_for('mapa') }}" class="btn btn-primary">
+                            <i class="fas fa-external-link-alt"></i> Ver Mapa
+                        </a>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-4 mb-3">
+                <div class="card h-100">
+                    <div class="card-body text-center">
+                        <i class="fas fa-chart-area fa-3x text-success mb-3"></i>
+                        <h5 class="card-title">Análisis de Datos</h5>
+                        <p class="card-text">Revisa tendencias históricas y análisis estadísticos detallados</p>
+                        <a href="{{ url_for('datos_climaticos') }}" class="btn btn-success">
+                            <i class="fas fa-analytics"></i> Ver Análisis
+                        </a>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-4 mb-3">
+                <div class="card h-100">
+                    <div class="card-body text-center">
+                        <i class="fas fa-file-download fa-3x text-info mb-3"></i>
+                        <h5 class="card-title">Generar Reporte</h5>
+                        <p class="card-text">Crea reportes personalizados en PDF con datos específicos</p>
+                        <a href="{{ url_for('reportes') }}" class="btn btn-info">
+                            <i class="fas fa-download"></i> Generar
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Últimas alertas -->
+        <div class="row mb-4">
+            <div class="col-12">
+                <div class="card">
+                    <div class="card-header">
+                        <h5><i class="fas fa-bell"></i> Últimas Alertas Climáticas</h5>
+                    </div>
+                    <div class="card-body">
+                        <div id="alertas-recientes">
+                            <div class="d-flex justify-content-center">
+                                <div class="spinner-border text-primary" role="status">
+                                    <span class="visually-hidden">Cargando alertas...</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Información del proyecto -->
+        <div class="row mb-4">
+            <div class="col-md-6">
+                <div class="card">
+                    <div class="card-header">
+                        <h5><i class="fas fa-info-circle"></i> Sobre el Proyecto</h5>
+                    </div>
+                    <div class="card-body">
+                        <p>Este sistema de monitoreo climático analiza los cambios ambientales en la región del Alto Magdalena, 
+                        proporcionando datos cruciales para la planificación territorial y la gestión ambiental.</p>
+                        <ul class="list-unstyled">
+                            <li><i class="fas fa-check text-success"></i> Monitoreo en tiempo real</li>
+                            <li><i class="fas fa-check text-success"></i> Análisis de tendencias históricas</li>
+                            <li><i class="fas fa-check text-success"></i> Alertas automáticas</li>
+                            <li><i class="fas fa-check text-success"></i> Reportes personalizados</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-6">
+                <div class="card">
+                    <div class="card-header">
+                        <h5><i class="fas fa-map-marker-alt"></i> Municipios Monitoreados</h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="row">
+                            <div class="col-6">
+                                <ul class="list-unstyled">
+                                    <li><i class="fas fa-city text-primary"></i> Girardot</li>
+                                    <li><i class="fas fa-city text-primary"></i> Flandes</li>
+                                    <li><i class="fas fa-city text-primary"></i> Ricaurte</li>
+                                </ul>
+                            </div>
+                            <div class="col-6">
+                                <ul class="list-unstyled">
+                                    <li><i class="fas fa-city text-primary"></i> Agua de Dios</li>
+                                    <li><i class="fas fa-city text-primary"></i> Nilo</li>
+                                    <li><i class="fas fa-city text-primary"></i> Nariño</li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-dark text-light py-4 mt-5">
+        <div class="container">
+            <div class="row">
+                <div class="col-md-6">
+                    <h5>Sistema de Monitoreo Climático</h5>
+                    <p>Análisis del cambio climático en el Alto Magdalena</p>
+                </div>
+                <div class="col-md-6 text-md-end">
+                    <p class="mb-0">
+                        <i class="fas fa-calendar"></i> 
+                        Datos actualizados: <span id="ultima-actualizacion">--</span>
+                    </p>
+                    <small class="text-muted">© 2025 - Proyecto Académico RUP</small>
+                </div>
+            </div>
+        </div>
+    </footer>
+
+    <!-- Scripts -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
+    
+    <script>
+        // Cargar datos del dashboard al inicializar
+        document.addEventListener('DOMContentLoaded', function() {
+            cargarDashboard();
+            cargarAlertasRecientes();
+            
+            // Actualizar datos cada 5 minutos
+            setInterval(cargarDashboard, 300000);
+        });
+
+        function cargarDashboard() {
+            fetch('/api/dashboard')
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        document.getElementById('temp-promedio').textContent = data.temperatura_promedio + '°C';
+                        document.getElementById('precipitacion-total').textContent = data.precipitacion_total + ' mm';
+                        document.getElementById('alertas-activas').textContent = data.alertas_activas;
+                        document.getElementById('ultima-actualizacion').textContent = new Date().toLocaleString();
+                    }
+                })
+                .catch(error => console.error('Error cargando dashboard:', error));
+        }
+
+        function cargarAlertasRecientes() {
+            fetch('/api/alertas/recientes')
+                .then(response => response.json())
+                .then(data => {
+                    const contenedor = document.getElementById('alertas-recientes');
+                    if (data.success && data.alertas.length > 0) {
+                        let html = '';
+                        data.alertas.slice(0, 3).forEach(alerta => {
+                            const severity_class = alerta.severidad === 'alta' ? 'danger' : 
+                                                 alerta.severidad === 'media' ? 'warning' : 'info';
+                            html += `
+                                <div class="alert alert-${severity_class} alert-dismissible">
+                                    <i class="fas fa-exclamation-triangle"></i>
+                                    <strong>${alerta.municipio_nombre}</strong> - ${alerta.descripcion}
+                                    <small class="d-block">${new Date(alerta.fecha_deteccion).toLocaleString()}</small>
+                                </div>
+                            `;
+                        });
+                        contenedor.innerHTML = html;
+                    } else {
+                        contenedor.innerHTML = `
+                            <div class="text-center text-muted">
+                                <i class="fas fa-check-circle fa-2x"></i>
+                                <p>No hay alertas activas actualmente</p>
+                            </div>
+                        `;
+                    }
+                })
+                .catch(error => {
+                    console.error('Error cargando alertas:', error);
+                    document.getElementById('alertas-recientes').innerHTML = `
+                        <div class="alert alert-warning">
+                            <i class="fas fa-exclamation-triangle"></i>
+                            Error cargando alertas recientes
+                        </div>
+                    `;
+                });
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mapa Interactivo - Monitoreo Climático Alto Magdalena</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        #mapa {
+            height: 70vh;
+            width: 100%;
+            border-radius: 10px;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+        }
+        .control-panel {
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+        }
+        .legend {
+            background: white;
+            padding: 15px;
+            border-radius: 5px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+        }
+        .marker-info {
+            max-width: 300px;
+        }
+        .loading-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(255,255,255,0.8);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+            border-radius: 10px;
+        }
+    </style>
+</head>
+<body>
+    <!-- Barra de navegación -->
+    <nav class="navbar navbar-expand-lg navbar-dark bg-primary">
+        <div class="container">
+            <a class="navbar-brand" href="{{ url_for('index') }}">
+                <i class="fas fa-cloud-sun"></i> Monitoreo Climático Alto Magdalena
+            </a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarNav">
+                <ul class="navbar-nav ms-auto">
+                    <li class="nav-item">
+                        <a class="nav-link" href="{{ url_for('index') }}">
+                            <i class="fas fa-home"></i> Inicio
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link active" href="{{ url_for('mapa') }}">
+                            <i class="fas fa-map-marked-alt"></i> Mapa Interactivo
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="{{ url_for('datos_climaticos') }}">
+                            <i class="fas fa-chart-line"></i> Datos Climáticos
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="{{ url_for('reportes') }}">
+                            <i class="fas fa-file-pdf"></i> Reportes
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="{{ url_for('alertas') }}">
+                            <i class="fas fa-exclamation-triangle"></i> Alertas
+                        </a>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Contenido principal -->
+    <div class="container-fluid mt-4">
+        <div class="row">
+            <!-- Panel de control -->
+            <div class="col-md-3">
+                <div class="control-panel">
+                    <h5><i class="fas fa-cogs"></i> Panel de Control</h5>
+                    
+                    <!-- Filtros de visualización -->
+                    <div class="mb-3">
+                        <label class="form-label">Tipo de dato:</label>
+                        <select class="form-select" id="tipo-dato">
+                            <option value="temperatura">Temperatura</option>
+                            <option value="precipitacion">Precipitación</option>
+                            <option value="humedad">Humedad</option>
+                            <option value="vegetacion">Cambio Vegetación</option>
+                        </select>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label">Municipio:</label>
+                        <select class="form-select" id="filtro-municipio">
+                            <option value="todos">Todos los municipios</option>
+                            <option value="GIR">Girardot</option>
+                            <option value="FLA">Flandes</option>
+                            <option value="RIC">Ricaurte</option>
+                            <option value="AGU">Agua de Dios</option>
+                            <option value="NIL">Nilo</option>
+                            <option value="NAR">Nariño</option>
+                        </select>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label">Período:</label>
+                        <select class="form-select" id="periodo-tiempo">
+                            <option value="actual">Datos actuales</option>
+                            <option value="24h">Últimas 24 horas</option>
+                            <option value="7d">Última semana</option>
+                            <option value="30d">Último mes</option>
+                        </select>
+                    </div>
+
+                    <div class="mb-3">
+                        <button class="btn btn-primary w-100" onclick="actualizarMapa()">
+                            <i class="fas fa-sync-alt"></i> Actualizar Mapa
+                        </button>
+                    </div>
+
+                    <!-- Capas del mapa -->
+                    <div class="mb-3">
+                        <h6>Capas del mapa:</h6>
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" id="capa-municipios" checked>
+                            <label class="form-check-label" for="capa-municipios">
+                                Límites municipales
+                            </label>
+                        </div>
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" id="capa-estaciones" checked>
+                            <label class="form-check-label" for="capa-estaciones">
+                                Estaciones climáticas
+                            </label>
+                        </div>
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" id="capa-alertas">
+                            <label class="form-check-label" for="capa-alertas">
+                                Alertas activas
+                            </label>
+                        </div>
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" id="capa-heatmap">
+                            <label class="form-check-label" for="capa-heatmap">
+                                Mapa de calor
+                            </label>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Leyenda -->
+                <div class="legend">
+                    <h6><i class="fas fa-info-circle"></i> Leyenda</h6>
+                    <div id="leyenda-contenido">
+                        <div class="d-flex align-items-center mb-2">
+                            <div style="width: 20px; height: 20px; background: #00ff00; margin-right: 10px; border-radius: 50%;"></div>
+                            <small>Temperatura normal</small>
+                        </div>
+                        <div class="d-flex align-items-center mb-2">
+                            <div style="width: 20px; height: 20px; background: #ffff00; margin-right: 10px; border-radius: 50%;"></div>
+                            <small>Temperatura elevada</small>
+                        </div>
+                        <div class="d-flex align-items-center mb-2">
+                            <div style="width: 20px; height: 20px; background: #ff0000; margin-right: 10px; border-radius: 50%;"></div>
+                            <small>Temperatura alta</small>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Estadísticas rápidas -->
+                <div class="mt-3">
+                    <h6><i class="fas fa-chart-bar"></i> Estadísticas Actuales</h6>
+                    <div id="stats-rapidas">
+                        <small class="text-muted">Selecciona un municipio para ver estadísticas</small>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Mapa principal -->
+            <div class="col-md-9">
+                <div class="position-relative">
+                    <div id="mapa"></div>
+                    <div id="loading-overlay" class="loading-overlay" style="display: none;">
+                        <div class="text-center">
+                            <div class="spinner-border text-primary mb-2" role="status"></div>
+                            <div>Cargando datos del mapa...</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Información del punto seleccionado -->
+                <div class="mt-3" id="info-punto" style="display: none;">
+                    <div class="card">
+                        <div class="card-header">
+                            <h6><i class="fas fa-map-pin"></i> Información del Punto Seleccionado</h6>
+                        </div>
+                        <div class="card-body" id="info-punto-contenido">
+                            <!-- Se llena dinámicamente -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Scripts -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="{{ url_for('static', filename='js/mapa.js') }}"></script>
+    
+    <script>
+        let mapa;
+        let marcadores = [];
+        let capasActivas = {};
+
+        // Inicializar mapa al cargar la página
+        document.addEventListener('DOMContentLoaded', function() {
+            inicializarMapa();
+            configurarEventos();
+            cargarDatosIniciales();
+        });
+
+        function inicializarMapa() {
+            // Coordenadas del centro del Alto Magdalena (aproximadamente Girardot)
+            const centroAltoMagdalena = [4.2962, -74.8064];
+            
+            mapa = L.map('mapa').setView(centroAltoMagdalena, 10);
+            
+            // Capa base del mapa
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '© OpenStreetMap contributors'
+            }).addTo(mapa);
+
+            // Configurar eventos del mapa
+            mapa.on('click', function(e) {
+                mostrarInfoPunto(e.latlng);
+            });
+        }
+
+        function configurarEventos() {
+            // Eventos de los controles
+            document.getElementById('tipo-dato').addEventListener('change', actualizarMapa);
+            document.getElementById('filtro-municipio').addEventListener('change', actualizarMapa);
+            document.getElementById('periodo-tiempo').addEventListener('change', actualizarMapa);
+            
+            // Eventos de las capas
+            document.getElementById('capa-municipios').addEventListener('change', toggleCapaMunicipios);
+            document.getElementById('capa-estaciones').addEventListener('change', toggleCapaEstaciones);
+            document.getElementById('capa-alertas').addEventListener('change', toggleCapaAlertas);
+            document.getElementById('capa-heatmap').addEventListener('change', toggleCapaHeatmap);
+        }
+
+        function cargarDatosIniciales() {
+            mostrarCargando(true);
+            actualizarMapa();
+        }
+
+        function actualizarMapa() {
+            mostrarCargando(true);
+            
+            const tipoDato = document.getElementById('tipo-dato').value;
+            const municipio = document.getElementById('filtro-municipio').value;
+            const periodo = document.getElementById('periodo-tiempo').value;
+
+            // Limpiar marcadores existentes
+            limpiarMarcadores();
+
+            // Cargar datos según los filtros
+            const url = `/api/mapa/datos?tipo=${tipoDato}&municipio=${municipio}&periodo=${periodo}`;
+            
+            fetch(url)
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        mostrarDatosEnMapa(data.datos, tipoDato);
+                        actualizarLeyenda(tipoDato);
+                        actualizarEstadisticas(data.estadisticas);
+                    } else {
+                        console.error('Error cargando datos:', data.error);
+                    }
+                })
+                .catch(error => {
+                    console.error('Error:', error);
+                })
+                .finally(() => {
+                    mostrarCargando(false);
+                });
+        }
+
+        function mostrarDatosEnMapa(datos, tipoDato) {
+            datos.forEach(punto => {
+                const icono = obtenerIconoPorTipo(tipoDato, punto.valor);
+                const marcador = L.marker([punto.latitud, punto.longitud], { icon: icono })
+                    .addTo(mapa)
+                    .bindPopup(crearPopupContenido(punto, tipoDato));
+                
+                marcadores.push(marcador);
+            });
+        }
+
+        function obtenerIconoPorTipo(tipoDato, valor) {
+            let color = '#00ff00'; // Verde por defecto
+            
+            switch(tipoDato) {
+                case 'temperatura':
+                    if (valor > 35) color = '#ff0000';
+                    else if (valor > 30) color = '#ffff00';
+                    else if (valor < 15) color = '#0000ff';
+                    break;
+                case 'precipitacion':
+                    if (valor > 50) color = '#0000ff';
+                    else if (valor > 20) color = '#00ffff';
+                    else if (valor > 5) color = '#90EE90';
+                    break;
+                case 'humedad':
+                    if (valor > 80) color = '#0000ff';
+                    else if (valor > 60) color = '#00ffff';
+                    break;
+            }
+
+            return L.divIcon({
+                className: 'custom-marker',
+                html: `<div style="background-color: ${color}; width: 20px; height: 20px; border-radius: 50%; border: 2px solid white; box-shadow: 0 2px 4px rgba(0,0,0,0.3);"></div>`,
+                iconSize: [20, 20],
+                iconAnchor: [10, 10]
+            });
+        }
+
+        function crearPopupContenido(punto, tipoDato) {
+            const unidad = {
+                'temperatura': '°C',
+                'precipitacion': 'mm',
+                'humedad': '%',
+                'vegetacion': '%'
+            }[tipoDato] || '';
+
+            return `
+                <div class="marker-info">
+                    <h6><i class="fas fa-map-marker-alt"></i> ${punto.municipio_nombre}</h6>
+                    <p><strong>${tipoDato.charAt(0).toUpperCase() + tipoDato.slice(1)}:</strong> ${punto.valor}${unidad}</p>
+                    <p><small><i class="fas fa-clock"></i> ${new Date(punto.fecha).toLocaleString()}</small></p>
+                    <button class="btn btn-sm btn-outline-primary" onclick="mostrarDetallesPunto('${punto.id}')">
+                        Ver detalles
+                    </button>
+                </div>
+            `;
+        }
+
+        function limpiarMarcadores() {
+            marcadores.forEach(marcador => {
+                mapa.removeLayer(marcador);
+            });
+            marcadores = [];
+        }
+
+        function mostrarCargando(mostrar) {
+            document.getElementById('loading-overlay').style.display = mostrar ? 'flex' : 'none';
+        }
+
+        function actualizarLeyenda(tipoDato) {
+            const leyendas = {
+                'temperatura': [
+                    { color: '#0000ff', texto: 'Baja (< 15°C)' },
+                    { color: '#00ff00', texto: 'Normal (15-30°C)' },
+                    { color: '#ffff00', texto: 'Elevada (30-35°C)' },
+                    { color: '#ff0000', texto: 'Alta (> 35°C)' }
+                ],
+                'precipitacion': [
+                    { color: '#90EE90', texto: 'Ligera (5-20mm)' },
+                    { color: '#00ffff', texto: 'Moderada (20-50mm)' },
+                    { color: '#0000ff', texto: 'Intensa (> 50mm)' }
+                ],
+                'humedad': [
+                    { color: '#00ff00', texto: 'Normal (< 60%)' },
+                    { color: '#00ffff', texto: 'Alta (60-80%)' },
+                    { color: '#0000ff', texto: 'Muy alta (> 80%)' }
+                ]
+            };
+
+            const contenidoLeyenda = document.getElementById('leyenda-contenido');
+            const items = leyendas[tipoDato] || [];
+            
+            contenidoLeyenda.innerHTML = items.map(item => `
+                <div class="d-flex align-items-center mb-2">
+                    <div style="width: 20px; height: 20px; background: ${item.color}; margin-right: 10px; border-radius: 50%; border: 2px solid white;"></div>
+                    <small>${item.texto}</small>
+                </div>
+            `).join('');
+        }
+
+        function actualizarEstadisticas(estadisticas) {
+            const contenedor = document.getElementById('stats-rapidas');
+            if (estadisticas) {
+                contenedor.innerHTML = `
+                    <div class="row text-center">
+                        <div class="col-12 mb-2">
+                            <strong>Promedio:</strong> ${estadisticas.promedio || '--'}
+                        </div>
+                        <div class="col-6">
+                            <small>Máx: ${estadisticas.maximo || '--'}</small>
+                        </div>
+                        <div class="col-6">
+                            <small>Mín: ${estadisticas.minimo || '--'}</small>
+                        </div>
+                    </div>
+                `;
+            }
+        }
+
+        function mostrarInfoPunto(latlng) {
+            // Implementar funcionalidad para mostrar información del punto clickeado
+            console.log('Punto clickeado:', latlng);
+        }
+
+        function mostrarDetallesPunto(puntoId) {
+            // Implementar funcionalidad para mostrar detalles del punto
+            console.log('Mostrar detalles del punto:', puntoId);
+        }
+
+        // Funciones para toggle de capas
+        function toggleCapaMunicipios() {
+            // Implementar toggle de límites municipales
+        }
+
+        function toggleCapaEstaciones() {
+            // Implementar toggle de estaciones climáticas
+        }
+
+        function toggleCapaAlertas() {
+            // Implementar toggle de alertas activas
+        }
+
+        function toggleCapaHeatmap() {
+            // Implementar toggle de mapa de calor
+        }
+    </script>
+</body>
+</html>
